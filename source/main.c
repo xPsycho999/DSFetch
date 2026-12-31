@@ -210,11 +210,10 @@ static void gather(void)
     int nameLen = pd->nameLen;
     if (nameLen > 10) nameLen = 10;
     utf16_to_ascii(name, pd->name, nameLen, sizeof name);
-    const char *host = dsi ? "dsi" : "ds";
     if (name[0])
-        add_raw(CYAN "%s@%s" RESET, name, host);
+        add_raw(CYAN "%s@%s" RESET, name, dsi ? "dsi" : "ds");
     else
-        add_raw(CYAN "ds@%s" RESET, host);
+        add_raw(CYAN "DSFetch" RESET);
     add_raw("------------------------------");
 
     // ---- OS / Host / Mode --------------------------------------------------
@@ -295,6 +294,8 @@ static void gather(void)
     bool charging = (b & BIT(7)) != 0;
     int lvl = b & 0xF;
     const char *bd = batt_desc(lvl);
+    // DS mode only reports low / not low; calico returns 15 for "not low".
+    if (!dsi && lvl == 0xF) bd = "OK";
     if (bd) add_row("Battery", "%s%s", bd, charging ? " (charging)" : "");
     else    add_row("Battery", "%d/15%s", lvl, charging ? " (charging)" : "");
 
