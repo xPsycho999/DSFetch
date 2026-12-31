@@ -256,9 +256,11 @@ static void gather(void)
     // Read straight from firmware NVRAM at flash[0x36] (where the console MAC is
     // stored, and copied to the wifi MAC register at boot). We don't start the
     // wireless manager, so g_envExtraInfo->wlmgr_macaddr stays empty.
-    u8 mac[6];
-    readFirmware(0x36, mac, sizeof mac);
-    if (mac[0] | mac[1] | mac[2] | mac[3] | mac[4] | mac[5])
+    // The ARM7 fills this buffer: it can't reach the stack (DTCM), and the buffer
+    // must own its whole 32-byte cache line.
+    static u8 mac[32] __attribute__((aligned(32)));
+    if (pmReadNvram(mac, 0x36, 6) &&
+        (mac[0] | mac[1] | mac[2] | mac[3] | mac[4] | mac[5]))
         add_row("MAC", "%02X:%02X:%02X:%02X:%02X:%02X",
                 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
