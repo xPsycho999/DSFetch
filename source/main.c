@@ -45,6 +45,7 @@
 #define RESET   "\x1b[39m"
 
 #define LABEL_W 9   // label column width on the bottom screen
+#define VALUE_W 22  // 31 columns in total: a full 32 plus '\n' prints a blank line
 
 static PrintConsole topScreen;
 static PrintConsole bottomScreen;
@@ -220,7 +221,7 @@ static void gather(void)
     // OS = the mode we are running in; Host = the actual hardware model.
     add_row("OS",   "%s", dsi ? "Nintendo DSi" : "Nintendo DS");
     const char *model = console_type_name(g_envExtraInfo->nvram_console_type);
-    add_row("Host", "%s", model ? model : (dsi ? "Nintendo DSi" : "Nintendo DS"));
+    if (model) add_row("Host", "%s", model);
     add_row("Mode", "%s", dsi ? "DSi mode" : "DS mode");
 
     // ---- CPU ---------------------------------------------------------------
@@ -281,9 +282,13 @@ static void gather(void)
     }
 
     // ---- Language / Theme --------------------------------------------------
-    unsigned lang = pd->language;
-    if (lang < 8) add_row("Language", "%s", languages[lang]);
-    if (pd->theme < 16) add_row("Theme", "%s", colors[pd->theme]);
+    // calico zeroes the settings if neither firmware copy is valid; 0 would read
+    // as "Japanese" / "Gray", so check the version field first.
+    if (g_envUserSettings->version == ENV_USER_SETTINGS_VERSION) {
+        unsigned lang = pd->language;
+        if (lang < 8) add_row("Language", "%s", languages[lang]);
+        if (pd->theme < 16) add_row("Theme", "%s", colors[pd->theme]);
+    }
 
     // ---- Battery -----------------------------------------------------------
     u32 b = getBatteryLevel();
@@ -302,7 +307,8 @@ static void gather(void)
     int msgLen = pd->messageLen;
     if (msgLen > 26) msgLen = 26;
     utf16_to_ascii(msg, pd->message, msgLen, sizeof msg);
-    if (msg[0]) add_row("Greeting", "%s", msg);
+    if (msg[0]) add_row("Greeting", "%.*s", VALUE_W, msg);
+    if (strlen(msg) > VALUE_W) add_row("", "%s", msg + VALUE_W);
 
     // ---- Time (RTC) --------------------------------------------------------
     time_t t = time(NULL);
